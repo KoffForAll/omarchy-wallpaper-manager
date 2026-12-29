@@ -75,13 +75,13 @@ ShellRoot {
         root.grid.resetSelection()
         root.report("PASS","scan "+root.grid.count+" wallpapers")
         root.grid.contentY=root.grid.originY
-        if(!root.grid.scrollWheel(0,-120) || Math.abs(root.grid.contentY-root.grid.originY-root.grid.cellHeight*2)>1){root.fail("wheel step");return}
+        if(!root.grid.scrollWheel(0,-120) || Math.abs(root.grid.contentY-root.grid.originY-root.grid.cellHeight*4)>1){root.fail("wheel step");return}
         let before=root.grid.contentY
-        if(!root.grid.scrollWheel(-50,0)||Math.abs(root.grid.contentY-before-70)>1){root.fail("pixel step");return}
+        if(!root.grid.scrollWheel(-50,0)||Math.abs(root.grid.contentY-before-100)>1){root.fail("pixel step");return}
         if(root.grid.scrollWheel(0,0)){root.fail("horizontal event consumed");return}
         root.grid.scrollWheel(0,120000)
         if(Math.abs(root.grid.contentY-root.grid.originY)>1){root.fail("wheel clamp");return}
-        root.report("PASS","wheel two rows/notch, smooth pixels and clamp")
+        root.report("PASS","wheel four rows/notch, smooth pixels and clamp")
         root.phase=2;return
       }
       if(root.phase===2){

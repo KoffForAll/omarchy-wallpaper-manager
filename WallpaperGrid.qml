@@ -100,9 +100,9 @@ GridView {
   function scrollWheel(pixelY, angleY) {
     var delta = 0
     if (pixelY !== 0) {
-      delta = pixelY * 1.4
+      delta = pixelY * 2.0
     } else if (angleY !== 0) {
-      delta = angleY / 120 * root.cellHeight * 2
+      delta = angleY / 120 * root.cellHeight * 4
     } else {
       return false
     }

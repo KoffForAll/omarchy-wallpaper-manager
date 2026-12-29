@@ -5,7 +5,7 @@ themes or personal pictures **without changing the active theme**.
 
 ## What's new
 
-- Faster mouse-wheel scrolling (two rows per wheel notch), smooth touchpad
+- Faster mouse-wheel scrolling (four rows per wheel notch), smooth touchpad
   scrolling, reused grid delegates, and asynchronously loaded small images.
 - Search by name or theme, filter by source, theme, videos, favorites or
   recently used items.
@@ -38,7 +38,9 @@ omarchy plugin enable antti.wallpaper-manager --section center
 ```
 
 On an already enabled installation, copy the updated files and rescan; do not
-enable it again or move it unless desired. The plugin ID is unchanged.
+enable it again or move it unless desired. The plugin ID is unchanged. If the
+old cached panel stays visible after upgrading, restart the shell with
+`omarchy-restart-shell`.
 
 ## Usage
 
