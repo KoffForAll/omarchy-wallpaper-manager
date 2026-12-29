@@ -13,6 +13,8 @@ Panel {
   property var anchorItem: null
   property var hostWidget: null
   property string pictureDir: String(setting("pictureDir", "~/Pictures"))
+  property var previewRecord: null
+  readonly property bool previewOpen: previewRecord !== null
   readonly property color foreground: Commons.Color.popups.text
   readonly property color accent: Commons.Color.accent
 
@@ -31,7 +33,7 @@ Panel {
     Qt.callLater(function() { if (root.opened) keys.forceActiveFocus() })
   }
 
-  function close() { controller.hide() }
+  function close() { closePreview(); controller.hide() }
 
   function switchPanel(direction) {
     if (bar && typeof bar.switchPanelFrom === "function") return bar.switchPanelFrom(hostWidget || root, direction)
@@ -39,18 +41,23 @@ Panel {
   }
 
   function useSelection() {
-    const w = grid.selectedRecord
+    const w = previewRecord || grid.selectedRecord
     if (w) library.apply(w.path)
   }
 
   function favoriteSelection() {
-    const w = grid.selectedRecord
+    const w = previewRecord || grid.selectedRecord
     if (w) library.toggleFavorite(w.path)
   }
 
+  function closePreview() { previewRecord=null }
   function previewSelection() {
-    const w = grid.selectedRecord
-    if (w && w.kind === "video") library.preview(w.path)
+    if(previewOpen) { closePreview(); return }
+    const w=grid.selectedRecord
+    if(!w) return
+    previewRecord=w
+    if(w.kind==="video") library.preview(w.path)
+    keys.forceActiveFocus()
   }
 
   function groupOptions() {
@@ -82,7 +89,7 @@ Panel {
 
   Connections {
     target: library
-    function onFilteredChanged() { grid.resetSelection() }
+    function onFilteredChanged() { root.closePreview(); grid.resetSelection() }
   }
 
   KeyboardPanel {
@@ -99,9 +106,9 @@ Panel {
       id: keys
       anchors.fill: parent
       blocked: search.activeFocus || groupDropdown.popupOpen || themeDropdown.popupOpen
-      onCloseRequested: root.close()
+      onCloseRequested: { if(root.previewOpen) root.closePreview(); else root.close() }
       onTabRequested: function(d) { root.switchPanel(d) }
-      onMoveRequested: function(dx,dy) { grid.move(dx,dy) }
+      onMoveRequested: function(dx,dy) { if(!root.previewOpen) grid.move(dx,dy) }
       onActivateRequested: root.useSelection()
       onReturnRequested: root.useSelection()
       onTextKey: function(t,modifiers) {
@@ -197,6 +204,7 @@ Panel {
             id: grid
             anchors.fill: parent
             library: library
+            onPreviewRequested: root.previewSelection()
           }
           Text {
             anchors.centerIn: parent
@@ -205,11 +213,85 @@ Panel {
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
             text: library.scanning ? strings.t("scanning") : strings.t("empty")
-            visible: library.filtered.length === 0
+            visible: library.filtered.length === 0 && !root.previewOpen
             color: root.foreground
             opacity: 0.7
             font.family: Style.font.family
             font.pixelSize: Style.font.body
+          }
+          Rectangle {
+            id: largePreview
+            objectName: "largeWallpaperPreview"
+            anchors.fill: parent
+            visible: root.previewOpen
+            z: 10
+            color: Commons.Color.popups.background
+            border.width: 1
+            border.color: Commons.Color.popups.border
+            clip: true
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: function(mouse) { if(mouse.button===Qt.RightButton) root.closePreview() } }
+            ColumnLayout {
+              anchors.fill: parent
+              anchors.margins: Style.space(10)
+              spacing: Style.space(6)
+              RowLayout {
+                Layout.fillWidth: true
+                Text {
+                  Layout.fillWidth: true
+                  textFormat: Text.PlainText
+                  text: root.previewRecord ? root.previewRecord.name : ""
+                  color: root.foreground
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.body
+                  elide: Text.ElideRight
+                }
+                Button { text: strings.t("closePreview"); onClicked: root.closePreview() }
+              }
+              Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Image {
+                  anchors.fill: parent
+                  source: root.previewOpen && root.previewRecord && root.previewRecord.kind==="image" ? (library.thumbnails[root.previewRecord.path] || "") : ""
+                  fillMode: Image.PreserveAspectFit
+                  asynchronous: true
+                  visible: largeImage.status!==Image.Ready
+                }
+                Image {
+                  id: largeImage
+                  objectName: "largeWallpaperImage"
+                  anchors.fill: parent
+                  asynchronous: true
+                  cache: false
+                  sourceSize.width: 1280
+                  sourceSize.height: 800
+                  fillMode: Image.PreserveAspectFit
+                  source: {
+                    if(!root.previewOpen || !root.previewRecord) return ""
+                    const r=root.previewRecord
+                    return r.kind==="video" ? (library.posters[r.path] || "") : r.url
+                  }
+                }
+                Text {
+                  anchors.centerIn: parent
+                  visible: root.previewOpen && (largeImage.status===Image.Error || largeImage.status===Image.Null || largeImage.status===Image.Loading)
+                  text: largeImage.status===Image.Loading || library.previewing ? strings.t("loadingPreview") : strings.t("noPreview")
+                  textFormat: Text.PlainText
+                  color: root.foreground
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.body
+                }
+              }
+              Text {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                text: root.previewRecord && root.previewRecord.kind==="video" ? strings.t("videoFrame") : strings.t("previewHint")
+                color: root.foreground
+                opacity: 0.7
+                font.pixelSize: Style.font.caption
+                elide: Text.ElideRight
+              }
+            }
           }
         }
 
@@ -230,9 +312,8 @@ Panel {
             onClicked: root.favoriteSelection()
           }
           Button {
-            text: strings.t("preview")
-            visible: !!grid.selectedRecord && grid.selectedRecord.kind === "video"
-            enabled: !library.previewing
+            text: root.previewOpen ? strings.t("closePreview") : strings.t("preview")
+            enabled: !!grid.selectedRecord && !library.applying
             onClicked: root.previewSelection()
           }
           Button {

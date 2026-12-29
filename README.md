@@ -55,7 +55,7 @@ old cached panel stays visible after upgrading, restart the shell with
 Click a wallpaper to apply it immediately; the active theme is unchanged.
 The star marks a favorite. Search, select a source or select a theme to
 narrow the grid. The keyboard arrows move through the grid, Enter applies,
-F toggles a favorite, / focuses search, V requests a video poster, R refreshes,
+F toggles a favorite, / focuses search, V or right-click opens a large preview of the selected wallpaper (a still frame for videos); V or Escape closes it without changing your wallpaper, R refreshes,
 and Escape closes the panel.
 
 Configure the picture folder using the existing inline option, for example:

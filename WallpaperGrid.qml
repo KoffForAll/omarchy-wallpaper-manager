@@ -8,6 +8,7 @@ GridView {
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   required property var library
+  signal previewRequested()
   property string previewText: "\u25B6"
 
   objectName: "wallpaperGrid"
@@ -200,11 +201,12 @@ GridView {
       // Main click surface sits beneath the card and its explicit controls.
       MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
-        onClicked: {
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: function(mouse) {
           if (root.busy || !tile.path) return
           root.currentIndex = tile.index
-          if (root.library && typeof root.library.apply === "function")
+          if (mouse.button === Qt.RightButton) root.previewRequested()
+          else if (root.library && typeof root.library.apply === "function")
             root.library.apply(tile.path)
         }
       }
