@@ -52,9 +52,9 @@ old cached panel stays visible after upgrading, restart the shell with
 
 ## Usage
 
-Click a wallpaper to apply it immediately; the active theme is unchanged.
+Click a wallpaper to select it, then use Apply to change the wallpaper; the active theme is unchanged.
 The star marks a favorite. Search, select a source or select a theme to
-narrow the grid. The keyboard arrows move through the grid, Enter applies,
+narrow the grid. The keyboard arrows move through the grid, Enter opens preview,
 F toggles a favorite, / focuses search, V or right-click opens a large preview of the selected wallpaper (a still frame for videos); V or Escape closes it without changing your wallpaper, R refreshes,
 and Escape closes the panel.
 

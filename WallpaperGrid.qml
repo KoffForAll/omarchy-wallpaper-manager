@@ -206,8 +206,6 @@ GridView {
           if (root.busy || !tile.path) return
           root.currentIndex = tile.index
           if (mouse.button === Qt.RightButton) root.previewRequested()
-          else if (root.library && typeof root.library.apply === "function")
-            root.library.apply(tile.path)
         }
       }
 

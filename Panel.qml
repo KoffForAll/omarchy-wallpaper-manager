@@ -109,8 +109,8 @@ Panel {
       onCloseRequested: { if(root.previewOpen) root.closePreview(); else root.close() }
       onTabRequested: function(d) { root.switchPanel(d) }
       onMoveRequested: function(dx,dy) { if(!root.previewOpen) grid.move(dx,dy) }
-      onActivateRequested: root.useSelection()
-      onReturnRequested: root.useSelection()
+      onActivateRequested: root.previewSelection()
+      onReturnRequested: root.previewSelection()
       onTextKey: function(t,modifiers) {
         if(t==="f") root.favoriteSelection()
         else if(t==="v") root.previewSelection()
