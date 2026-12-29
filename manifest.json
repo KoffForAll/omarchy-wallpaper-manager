@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "antti.wallpaper-manager",
   "name": "Wallpaper Manager",
-  "version": "1.0.0",
-  "author": "Antti",
+  "version": "1.1.0",
+  "author": "KoffForAll",
   "license": "MIT",
-  "description": "Browse and switch wallpapers from all themes and your Pictures folder.",
+  "description": "Change wallpaper without changing your theme. Browse wallpapers from all themes and your Pictures folder.",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {

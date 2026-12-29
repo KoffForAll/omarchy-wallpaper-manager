@@ -1,59 +1,76 @@
-# Wallpaper Manager
+# Wallpaper Manager 1.1
 
-A bar widget for the Omarchy shell (Quickshell) that browses every wallpaper
-Omarchy knows about — all bundled and user themes, plus your own pictures — and
-switches between them from one panel.
+A KoffForAll Omarchy bar widget: choose any wallpaper from your installed
+themes or personal pictures **without changing the active theme**.
+
+## What's new
+
+- Faster mouse-wheel scrolling (two rows per wheel notch), smooth touchpad
+  scrolling, reused grid delegates, and asynchronously loaded small images.
+- Search by name or theme, filter by source, theme, videos, favorites or
+  recently used items.
+- Favorites and recent choices are stored locally. No network access, no
+  uploads and no changes to theme settings.
+- Video wallpaper files show a video badge. Click the preview button to create
+  a single cached still frame; they do not play or decode as you scroll.
+- Finnish and English strings follow Omarchy. Compatible with Omarchy 4.6.3.
 
 ## What it scans
 
-- theme wallpapers in `$OMARCHY_PATH/themes/*/backgrounds/` (system themes)
-- theme wallpapers in `~/.config/omarchy/themes/*/backgrounds/` (yours)
-- `~/.config/omarchy/backgrounds/*/` (per-theme additions)
-- images and videos directly inside `~/Pictures` (200 most recent, non-recursive)
+System themes, user themes, per-theme additions and the configured pictures
+folder (shallow, newest 200). JPEG, PNG, WebP, MP4, MKV, MOV, WebM, M4V and AVI
+extensions are matched case-insensitively. Symlinked files are deduplicated.
+The scanner limits the library to 1,000 items, 256 theme folders and 20,000
+directory entries, as well as a bounded JSON result. A truncated library is
+indicated; use a smaller configured picture folder for very large collections.
 
-Recognised extensions: `jpg jpeg png webp mp4 mkv mov webm m4v avi`. Video
-wallpapers play through Omarchy's normal background handling.
+## Install / update
 
-## Install
+Needs Omarchy 4.6.3+ and Python 3; ffmpeg is optional for video posters. Run
+from the repository root:
 
 ```sh
-cp -r omarchy-wallpaper-manager ~/.config/omarchy/plugins/antti.wallpaper-manager
-omarchy bar put antti.wallpaper-manager
+mkdir -p ~/.config/omarchy/plugins/antti.wallpaper-manager
+cp -R ./*.qml manifest.json i18n scripts ~/.config/omarchy/plugins/antti.wallpaper-manager/
+omarchy plugin validate ~/.config/omarchy/plugins/antti.wallpaper-manager
+omarchy-shell shell rescanPlugins
+omarchy plugin enable antti.wallpaper-manager --section center
 ```
 
-Or put it on the bar from the widget picker. The manifest declares
-`defaultSection: center`, so `omarchy bar put` without a placement uses that.
+On an already enabled installation, copy the updated files and rescan; do not
+enable it again or move it unless desired. The plugin ID is unchanged.
 
-Nothing outside `~/.config` is touched, and no system files are modified.
+## Usage
 
-## Configuration
+Click a wallpaper to apply it immediately; the active theme is unchanged.
+The star marks a favorite. Search, select a source or select a theme to
+narrow the grid. The keyboard arrows move through the grid, Enter applies,
+F toggles a favorite, / focuses search, V requests a video poster, R refreshes,
+and Escape closes the panel.
 
-The widget takes one option:
-
-| Key | Default | Meaning |
-|---|---|---|
-| `pictureDir` | `~/Pictures` | Folder to offer alongside the theme wallpapers |
+Configure the picture folder using the existing inline option, for example:
 
 ```sh
 omarchy bar set antti.wallpaper-manager pictureDir ~/Wallpapers
 ```
 
-## How it works
+State is stored in the dedicated directory
+`$XDG_STATE_HOME/omarchy-wallpaper-manager` (fallback
+`~/.local/state/omarchy-wallpaper-manager`); cached video stills are in
+`$XDG_CACHE_HOME/omarchy-wallpaper-manager/posters` (maximum 24, fallback
+`~/.cache/omarchy-wallpaper-manager/posters`). They stay on the local
+computer. The widget invokes Omarchy's native background setter; it never
+invokes a theme change. The optional posters are generated only on request.
 
-`Panel.qml` runs `scripts/scan-wallpapers.sh` with the home directory, the
-Omarchy path and the picture directory, and renders whatever paths come back.
-`BarWidget.qml` is the button itself. Because the scan is a shell script, the
-widget shows a wallpaper the moment the file exists — no cache to invalidate.
+## Tests
 
-## Files
-
+```sh
+python3 -m unittest discover -s tests -v
+omarchy plugin validate .
+omarchy agent look plugin .
 ```
-manifest.json            widget metadata (id, entry point, defaults)
-BarWidget.qml            the bar button
-Panel.qml                the panel: thumbnails, selection, scan process
-scripts/scan-wallpapers.sh   directory scan, one path per line
-```
 
-## License
+The Python tests use temporary synthetic files, including unusual names,
+large libraries and a generated test video. They do not change your desktop. For an optional native 600-wallpaper scrolling, search, favorite and video-poster test on Omarchy, run `python3 tests/native-check.py` (requires Python Pillow, Quickshell and ffmpeg). The test replaces the wallpaper-setting command in an isolated copy with a harmless mock.
 
 MIT — see [LICENSE](LICENSE).

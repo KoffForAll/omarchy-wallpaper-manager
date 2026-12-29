@@ -1,10 +1,13 @@
 import QtQuick
 import Quickshell
 import qs.Ui
+import qs.Commons as Commons
 
 BarWidget {
   id: root
   moduleName: "antti.wallpaper-manager"
+
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   readonly property bool opened: panelLoader.item
     ? panelLoader.item.opened === true
@@ -34,12 +37,14 @@ BarWidget {
     panelLoader.item.bar = root.bar
     panelLoader.item.anchorItem = button
     panelLoader.item.hostWidget = root
+    panelLoader.item.settings = Qt.binding(function() { return root.settings })
   }
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
   onBarChanged: injectPanel()
+  onSettingsChanged: injectPanel()
 
   Loader {
     id: panelLoader
@@ -57,7 +62,7 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: "\uf03e"  // fa-image glyph, follows the theme bar text color
-    tooltipText: "Wallpaper Manager"
+    tooltipText: strings.t("tooltip")
     onPressed: function(buttonCode) {
       if (buttonCode === Qt.LeftButton) root.toggle()
     }

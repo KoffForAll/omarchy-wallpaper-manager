@@ -1,122 +1,87 @@
 import QtQuick
-import QtQml.Models
+import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 Panel {
   id: root
+  objectName: "wallpaperPanel"
   moduleName: "antti.wallpaper-manager"
   manageIpc: false
-
   property var anchorItem: null
   property var hostWidget: null
+  property string pictureDir: String(setting("pictureDir", "~/Pictures"))
+  readonly property color foreground: Commons.Color.popups.text
+  readonly property color accent: Commons.Color.accent
 
-  property string pictureDir: settings && settings.pictureDir ? settings.pictureDir : "~/Pictures"
-  property var wallpaperModel: ListModel {}
-  property string currentWallpaper: ""
-  property bool scanning: false
-  property int cursorIndex: 0
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
-  property string homeDir: Quickshell.env("HOME")
-  property string omarchyDir: omarchyPath || "/usr/share/omarchy"
+  LibraryModel {
+    id: library
+    pictureDir: root.pictureDir
+    onApplied: root.close()
+  }
 
   function open() {
-    root.controller.show()
-    scanWallpapers()
-    // Ensure the panel grabs keyboard focus so arrow keys navigate the grid
-    Qt.callLater(function() {
-      if (keyCatcher) keyCatcher.forceActiveFocus()
-    })
+    controller.show()
+    library.scan(false)
+    Qt.callLater(function() { if (root.opened) keys.forceActiveFocus() })
   }
-  function close() { root.controller.hide() }
+
+  function close() { controller.hide() }
 
   function switchPanel(direction) {
-    if (root.bar && typeof root.bar.switchPanelFrom === "function")
-      return root.bar.switchPanelFrom(root.hostWidget || root, direction)
+    if (bar && typeof bar.switchPanelFrom === "function") return bar.switchPanelFrom(hostWidget || root, direction)
     return false
   }
 
-  function expandHome(p) { return p.charAt(0) === "~" ? homeDir + p.substring(1) : p }
-
-  // Number of columns the grid shows, for arrow-key navigation
-  function columnCount() {
-    return Math.max(1, Math.floor(wallpaperGrid.width / Style.space(180)))
+  function useSelection() {
+    const w = grid.selectedRecord
+    if (w) library.apply(w.path)
   }
 
-  function moveCursor(dx, dy) {
-    if (wallpaperModel.count === 0) return
-    var cols = columnCount()
-    var idx = cursorIndex
-    if (dy !== 0) idx += dy * cols
-    if (dx !== 0) idx += dx
-    idx = Math.max(0, Math.min(wallpaperModel.count - 1, idx))
-    cursorIndex = idx
-    wallpaperGrid.positionViewAtIndex(idx, GridView.Contain)
+  function favoriteSelection() {
+    const w = grid.selectedRecord
+    if (w) library.toggleFavorite(w.path)
   }
 
-  function applyCursor() {
-    if (wallpaperModel.count === 0) return
-    setWallpaper(wallpaperModel.get(cursorIndex).path)
+  function previewSelection() {
+    const w = grid.selectedRecord
+    if (w && w.kind === "video") library.preview(w.path)
   }
 
-  function scanWallpapers() {
-    if (scanning) return
-    scanning = true
-    wallpaperModel.clear()
-    scanCurrent.running = true
-    scanner.running = true
+  function groupOptions() {
+    return [
+      {value:"all",label:strings.t("all")},
+      {value:"Theme",label:strings.t("themes")},
+      {value:"Extras",label:strings.t("extras")},
+      {value:"Pictures",label:strings.t("pictures")},
+      {value:"favorites",label:strings.t("favorites")},
+      {value:"recent",label:strings.t("recent")},
+      {value:"video",label:strings.t("videos")}
+    ]
   }
 
-  function sourceOf(p) {
-    if (p.indexOf(omarchyDir + "/themes/") === 0) return "Theme"
-    if (p.indexOf(homeDir + "/.config/omarchy/themes/") === 0) return "Theme"
-    if (p.indexOf(homeDir + "/.config/omarchy/backgrounds/") === 0) return "Extras"
-    return "Pictures"
+  function themeOptions() {
+    let list = [{value:"",label:strings.t("allThemes")}]
+    for (let t of library.themes) list.push({value:t,label:t})
+    return list
   }
 
-  function setWallpaper(path) {
-    if (!path || path === "") return
-    Quickshell.execDetached({
-      command: ["/usr/bin/omarchy-theme-bg-set", path]
-    })
-    close()
+  function statusText() {
+    if(library.scanning) return strings.t("scanning")
+    if(library.applying) return strings.t("applying")
+    if(library.previewing) return strings.t("previewing")
+    if(library.errorCode) return strings.t("error." + library.errorCode)
+    if(library.truncated) return strings.t("truncated")
+    return strings.t("hint")
   }
 
-  Process {
-    id: scanCurrent
-    command: ["readlink", "-f", homeDir + "/.local/state/omarchy/current/background"]
-    stdout: StdioCollector { onStreamFinished: { currentWallpaper = text.trim() } }
-    onExited: function(c, s) { if (c !== 0) currentWallpaper = "" }
-  }
-
-  Process {
-    id: scanner
-    command: ["/usr/bin/sh", Qt.resolvedUrl("scripts/scan-wallpapers.sh").toString().substring(7), homeDir, omarchyDir, expandHome(pictureDir)]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        var lines = text.trim().split("\n")
-        for (var i = 0; i < lines.length; i++) {
-          var p = lines[i].trim()
-          if (!p) continue
-          wallpaperModel.append({ path: p, source: root.sourceOf(p), isCurrent: p === currentWallpaper })
-        }
-      }
-    }
-    onExited: {
-      if (currentWallpaper !== "" && wallpaperModel.count > 0) {
-        for (var i = 0; i < wallpaperModel.count; i++) {
-          if (wallpaperModel.get(i).path === currentWallpaper) {
-            wallpaperModel.setProperty(i, "isCurrent", true)
-            cursorIndex = i
-            wallpaperGrid.positionViewAtIndex(i, GridView.Contain)
-            break
-          }
-        }
-      }
-      scanning = false
-    }
+  Connections {
+    target: library
+    function onFilteredChanged() { grid.resetSelection() }
   }
 
   KeyboardPanel {
@@ -125,90 +90,167 @@ Panel {
     owner: root.hostWidget || root
     bar: root.bar
     open: root.opened
-    focusTarget: keyCatcher
-    contentWidth: Style.space(1200)
-    contentHeight: Style.space(520)
+    focusTarget: keys
+    contentWidth: panel.fittedContentWidth(Style.space(1140))
+    contentHeight: panel.fittedContentHeight(Style.space(610))
 
     PanelKeyCatcher {
-      id: keyCatcher; anchors.fill: parent
+      id: keys
+      anchors.fill: parent
+      blocked: search.activeFocus || groupDropdown.popupOpen || themeDropdown.popupOpen
       onCloseRequested: root.close()
       onTabRequested: function(d) { root.switchPanel(d) }
-      onMoveRequested: function(dx, dy) { root.moveCursor(dx, dy) }
-      onActivateRequested: root.applyCursor()
-      onReturnRequested: root.applyCursor()
-
-      Column {
-        id: content; width: parent.width; spacing: Style.space(4); padding: Style.space(8)
-
-        Item {
-          width: parent.width; height: Style.space(22)
-          Text { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; text: "Wallpapers"; color: root.barForeground; font.pixelSize: Style.font.subtitle; font.bold: true }
-          Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: scanning ? "\u231B Scanning..." : wallpaperModel.count + " wallpapers"; color: root.barForeground; font.pixelSize: Style.font.caption; opacity: 0.6 }
-        }
-
-        Rectangle { width: parent.width; height: 1; color: root.barForeground; opacity: 0.15 }
-
-        Item {
-          id: scanArea; width: parent.width; height: Style.space(460)
-          clip: true
-
-          Rectangle {
-            anchors.fill: parent; visible: scanning && wallpaperModel.count === 0; color: "transparent"
-            Text { anchors.centerIn: parent; text: "Scanning for wallpapers..."; color: root.barForeground; font.pixelSize: Style.font.body; opacity: 0.5 }
-          }
-
-          GridView {
-            id: wallpaperGrid; anchors.fill: parent
-            cellWidth: Style.space(180); cellHeight: Style.space(152)
-            model: wallpaperModel; delegate: delegate; interactive: true; boundsBehavior: Flickable.StopAtBounds
-          }
-        }
+      onMoveRequested: function(dx,dy) { grid.move(dx,dy) }
+      onActivateRequested: root.useSelection()
+      onReturnRequested: root.useSelection()
+      onTextKey: function(t,modifiers) {
+        if(t==="f") root.favoriteSelection()
+        else if(t==="v") root.previewSelection()
+        else if(t==="r") library.scan(true)
+        else if(t==="/") search.forceActiveFocus()
       }
-    }
-  }
 
-  Component {
-    id: delegate
-    Item {
-      width: Style.space(180); height: Style.space(152)
+      ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: Style.space(10)
+        spacing: Style.space(8)
 
-      property bool isCursor: index === root.cursorIndex
-
-      Rectangle {
-        anchors.fill: parent; anchors.margins: Style.space(2); radius: Style.space(4); color: "transparent"
-        border.width: (isCurrent || isCursor) ? 2 : 1
-        border.color: isCurrent ? (root.barAccent || root.barForeground)
-          : isCursor ? root.barForeground
-          : Qt.rgba(root.barForeground.r, root.barForeground.g, root.barForeground.b, 0.15)
-
-        // Cursor highlight overlay
-        Rectangle {
-          anchors.fill: parent; radius: Style.space(4)
-          color: Qt.rgba(root.barForeground.r, root.barForeground.g, root.barForeground.b, 0.12)
-          visible: isCursor && !isCurrent
-        }
-
-        Column {
-          anchors.fill: parent; anchors.margins: Style.space(2); spacing: Style.space(2)
-          Rectangle {
-            width: parent.width; height: parent.height - Style.space(14); radius: Style.space(2)
-            color: Qt.rgba(0, 0, 0, 0.3); clip: true
-            Image { anchors.fill: parent; source: "file://" + path; sourceSize.width: 320; sourceSize.height: 240; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+        RowLayout {
+          Layout.fillWidth: true
+          Text {
+            textFormat: Text.PlainText
+            text: strings.t("title")
+            color: root.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.subtitle
+            font.bold: true
+            Layout.fillWidth: true
           }
           Text {
-            width: parent.width; height: Style.space(12)
-            text: { var n = path.split("/").pop(); return n.length > 14 ? n.substring(0, 12) + "\u2026" : n }
-            color: isCursor ? (root.barAccent || root.barForeground) : root.barForeground
-            font.pixelSize: Style.font.caption; elide: Text.ElideRight; font.bold: isCursor
+            textFormat: Text.PlainText
+            text: strings.tn("count", library.filtered.length).arg(Commons.I18n.formatNumber(library.filtered.length))
+            color: root.foreground
+            opacity: 0.7
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+          Button {
+            text: strings.t("refresh")
+            enabled: !library.scanning
+            onClicked: library.scan(true)
           }
         }
 
-        MouseArea {
-          anchors.fill: parent
-          onClicked: {
-            root.cursorIndex = index
-            root.setWallpaper(path)
+        TextField {
+          id: search
+          objectName: "wallpaperSearch"
+          Layout.fillWidth: true
+          placeholderText: strings.t("search")
+          text: library.query
+          onTextEdited: library.query = text
+          onAccepted: keys.forceActiveFocus()
+          Keys.onEscapePressed: root.close()
+          Keys.onDownPressed: keys.forceActiveFocus()
+        }
+
+        RowLayout {
+          Layout.fillWidth: true
+          spacing: Style.space(8)
+          Dropdown {
+            id: groupDropdown
+            objectName: "wallpaperGroup"
+            Layout.fillWidth: true
+            showLabel: false
+            options: root.groupOptions()
+            value: library.filter
+            onChanged: function(value) { library.filter=value }
           }
+          Dropdown {
+            id: themeDropdown
+            objectName: "wallpaperTheme"
+            Layout.fillWidth: true
+            showLabel: false
+            options: root.themeOptions()
+            value: library.themeFilter
+            onChanged: function(value) { library.themeFilter=value }
+          }
+          Button {
+            text: strings.t("reset")
+            onClicked: {
+              search.text=""
+              library.query=""
+              library.filter="all"
+              library.themeFilter=""
+              keys.forceActiveFocus()
+            }
+          }
+        }
+
+        Rectangle { Layout.fillWidth: true; height: 1; color: root.foreground; opacity: 0.2 }
+
+        Item {
+          Layout.fillWidth: true
+          Layout.fillHeight: true
+          clip: true
+          WallpaperGrid {
+            id: grid
+            anchors.fill: parent
+            library: library
+          }
+          Text {
+            anchors.centerIn: parent
+            width: parent.width - Style.space(24)
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: library.scanning ? strings.t("scanning") : strings.t("empty")
+            visible: library.filtered.length === 0
+            color: root.foreground
+            opacity: 0.7
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+        }
+
+        RowLayout {
+          Layout.fillWidth: true
+          Text {
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            text: grid.selectedRecord ? grid.selectedRecord.name : strings.t("noneSelected")
+            elide: Text.ElideRight
+            color: root.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+          Button {
+            text: grid.selectedRecord && library.favorites.indexOf(grid.selectedRecord.path)>=0 ? strings.t("unfavorite") : strings.t("favorite")
+            enabled: !!grid.selectedRecord && !library.stateBusy && !library.applying
+            onClicked: root.favoriteSelection()
+          }
+          Button {
+            text: strings.t("preview")
+            visible: !!grid.selectedRecord && grid.selectedRecord.kind === "video"
+            enabled: !library.previewing
+            onClicked: root.previewSelection()
+          }
+          Button {
+            text: strings.t("apply")
+            selected: true
+            enabled: !!grid.selectedRecord && !library.applying && !library.stateBusy
+            onClicked: root.useSelection()
+          }
+        }
+
+        Text {
+          Layout.fillWidth: true
+          textFormat: Text.PlainText
+          text: root.statusText()
+          color: library.errorCode ? root.accent : root.foreground
+          opacity: 0.78
+          elide: Text.ElideRight
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
         }
       }
     }
