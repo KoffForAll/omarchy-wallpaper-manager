@@ -1,4 +1,4 @@
-# Wallpaper Manager 1.1
+# Wallpaper Manager 1.1.1
 
 A KoffForAll Omarchy bar widget: choose any wallpaper from your installed
 themes or personal pictures **without changing the active theme**.
@@ -10,12 +10,15 @@ for the screenshot and are not included in the plugin or repository.
 
 ## What's new
 
+- 1.1.1: original media is no longer decoded by the desktop shell. Still-image and video helpers enforce decode and memory limits; oversized files show placeholders.
+
 - Faster mouse-wheel scrolling (four rows per wheel notch), smooth touchpad
   scrolling, reused grid delegates, and asynchronously loaded small images.
 - Bounded, private on-disk thumbnail cache for still images, generated in
   background batches with visible rows prioritized. Optional Python Pillow
-  (`python-pillow` on Arch) speeds up still-image browsing; without it the
-  widget uses the original asynchronous image previews. No networking.
+  (`python-pillow` on Arch) generates safe still-image previews; without it,
+  unavailable images show a placeholder. Original images are never decoded
+  by the shell. Large previews use a separate on-demand 1280×800 cache. No networking.
 - Still thumbnails are stored in
   `$XDG_CACHE_HOME/omarchy-wallpaper-manager/images` (fallback
   `~/.cache/omarchy-wallpaper-manager/images`), limited to 1,200 files and
@@ -40,7 +43,7 @@ indicated; use a smaller configured picture folder for very large collections.
 ## Install / update
 
 Needs Omarchy 4.6.3+ and Python 3. Optional dependencies are
-`python-pillow` (Arch package) for faster still-image thumbnails and `ffmpeg`
+`python-pillow` (Arch package) for still-image thumbnails and previews and `ffmpeg`
 for video poster frames. The widget uses Omarchy's native background setter
 (`omarchy-theme-bg-set`); it makes no network access and requires no elevated
 privileges. Run from the repository root:
@@ -78,7 +81,7 @@ State is stored in the dedicated directory
 `$XDG_CACHE_HOME/omarchy-wallpaper-manager/posters` (maximum 24, fallback
 `~/.cache/omarchy-wallpaper-manager/posters`). They stay on the local
 computer. The widget invokes Omarchy's native background setter; it never
-invokes a theme change. The optional posters are generated only on request.
+invokes a theme change. The optional posters are generated only on request. Source images are limited to 40 million pixels and 16,384 pixels per side. Image helpers have a 512 MiB address-space limit; FFmpeg has a 40-million-pixel decode limit, 128 MiB single-allocation limit and 768 MiB address-space limit. Rejected files show placeholders. No original media is decoded inside the shell.
 
 ## Removal
 

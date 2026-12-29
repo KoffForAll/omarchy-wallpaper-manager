@@ -50,13 +50,14 @@ Panel {
     if (w) library.toggleFavorite(w.path)
   }
 
-  function closePreview() { previewRecord=null }
+  function closePreview() { previewRecord=null; library.requestedLarge="" }
   function previewSelection() {
     if(previewOpen) { closePreview(); return }
     const w=grid.selectedRecord
     if(!w) return
     previewRecord=w
     if(w.kind==="video") library.preview(w.path)
+    else library.requestLarge(w.path)
     keys.forceActiveFocus()
   }
 
@@ -251,6 +252,7 @@ Panel {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Image {
+                  id: smallPreview
                   anchors.fill: parent
                   source: root.previewOpen && root.previewRecord && root.previewRecord.kind==="image" ? (library.thumbnails[root.previewRecord.path] || "") : ""
                   fillMode: Image.PreserveAspectFit
@@ -269,13 +271,13 @@ Panel {
                   source: {
                     if(!root.previewOpen || !root.previewRecord) return ""
                     const r=root.previewRecord
-                    return r.kind==="video" ? (library.posters[r.path] || "") : r.url
+                    return r.kind==="video" ? (library.posters[r.path] || "") : (library.largePreviews[r.path] || "")
                   }
                 }
                 Text {
                   anchors.centerIn: parent
-                  visible: root.previewOpen && (largeImage.status===Image.Error || largeImage.status===Image.Null || largeImage.status===Image.Loading)
-                  text: largeImage.status===Image.Loading || library.previewing ? strings.t("loadingPreview") : strings.t("noPreview")
+                  visible: root.previewOpen && smallPreview.status!==Image.Ready && largeImage.status!==Image.Ready
+                  text: largeImage.status===Image.Loading || library.previewing || library.loadingLarge ? strings.t("loadingPreview") : strings.t("noPreview")
                   textFormat: Text.PlainText
                   color: root.foreground
                   font.family: Style.font.family

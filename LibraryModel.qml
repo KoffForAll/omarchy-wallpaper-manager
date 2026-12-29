@@ -25,6 +25,37 @@ Item {
   property double lastAccepted: 0
   property string pendingApply: ""
   property string pendingPoster: ""
+  property var largePreviews: ({})
+  property var largeOrder: []
+  property string pendingLarge: ""
+  property string requestedLarge: ""
+  readonly property bool loadingLarge: largeWorker.running
+  function requestLarge(path) {
+    requestedLarge=path
+    if(largeWorker.running || !record(path) || largePreviews[path]) return
+    pendingLarge=path
+    largeWorker.command=["/usr/bin/timeout","8s","/usr/bin/nice","-n","10","/usr/bin/python3",helper("image_thumbs.py"),"preview",homeDir,path]
+    largeWorker.running=true
+  }
+  Process {
+    id: largeWorker
+    stdout: StdioCollector { id: largeOutput }
+    onExited: function(code,status) {
+      const path=root.pendingLarge
+      root.pendingLarge=""
+      if(code===0 && largeOutput.text.length<=16384) {
+        try {
+          const d=JSON.parse(largeOutput.text)
+          if(d && root.record(path) && root.validUrl(d.url)) {
+            const next={}, order=[path].concat(root.largeOrder.filter(p=>p!==path)).slice(0,24)
+            for(let p of order) next[p]=(p===path?d.url:root.largePreviews[p])
+            root.largeOrder=order;root.largePreviews=next
+          }
+        } catch(_) {}
+      }
+      if(root.requestedLarge!==path && root.requestedLarge) Qt.callLater(()=>root.requestLarge(root.requestedLarge))
+    }
+  }
   readonly property bool scanning: scanner.running
   readonly property bool applying: setter.running
   readonly property bool stateBusy: stateWriter.running
@@ -125,6 +156,7 @@ Item {
       if(row.theme) names.add(row.theme)
       list.push({path:row.path,url:row.url,name:row.name,group:row.group,theme:row.theme,kind:row.kind,mtime:row.mtime,thumb:validUrl(row.thumb)?row.thumb:""})
     }
+    largePreviews=({});largeOrder=[]
     items=list; themes=Array.from(names).sort()
     currentPath=validPath(doc.current)?doc.current:""
     favorites=pathList(doc.favorites,100)

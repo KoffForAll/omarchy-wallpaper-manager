@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 import re
+import resource
+from safe_jpeg import valid_jpeg
 import stat
 import subprocess
 import sys
@@ -121,32 +123,11 @@ def prepare_cache_dir(home):
 
 
 def is_valid_jpeg(path):
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
-        return False
-    if st.st_size <= 0 or st.st_size > MAX_IMAGE_BYTES:
-        return False
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
-    try:
-        fd = os.open(path, flags)
-    except OSError:
-        return False
-    try:
-        fst = os.fstat(fd)
-        if not stat.S_ISREG(fst.st_mode):
-            return False
-        if fst.st_size <= 0 or fst.st_size > MAX_IMAGE_BYTES:
-            return False
-        head = os.read(fd, 2)
-        tail = os.pread(fd, 2, fst.st_size - 2)
-        return head == b"\xff\xd8" and tail == b"\xff\xd9"
-    except OSError:
-        return False
-    finally:
-        os.close(fd)
+    return valid_jpeg(path, MAX_IMAGE_BYTES, 320, 200)
+
+def decoder_limit():
+    limit = 768 * 1024 * 1024
+    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
 
 
 def prune_cache(cache_dir, keep_name):
@@ -205,6 +186,7 @@ def ffmpeg_available():
 
 def build_hash_name(canonical_path, st):
     digest = hashlib.sha256()
+    digest.update(b"poster-v2\0")
     digest.update(canonical_path.encode("utf-8", "strict"))
     digest.update(b"\x00")
     digest.update(str(st.st_mtime_ns).encode("ascii"))
@@ -218,12 +200,16 @@ def generate_poster(canonical_path, temp_path):
     cmd = [
         FFMPEG,
         "-nostdin",
+        "-xerror",
         "-loglevel",
         "error",
         "-protocol_whitelist",
         "file,pipe",
-        "-threads",
-        "1",
+        "-max_alloc", "134217728",
+        "-max_pixels", "40000000",
+        "-threads", "1",
+        "-filter_threads", "1",
+        "-filter_complex_threads", "1",
         "-y",
         "-i",
         canonical_path,
@@ -235,6 +221,7 @@ def generate_poster(canonical_path, temp_path):
         scale,
         "-c:v",
         "mjpeg",
+        "-threads:v", "1",
         "-q:v",
         "5",
         "-f",
@@ -250,6 +237,7 @@ def generate_poster(canonical_path, temp_path):
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=TIMEOUT_SECONDS,
+            preexec_fn=decoder_limit,
             shell=False,
             check=False,
         )

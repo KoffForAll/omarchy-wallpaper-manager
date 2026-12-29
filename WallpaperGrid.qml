@@ -245,7 +245,7 @@ GridView {
               source: {
                 if (tile.pooled || !tile.visible || !tile.path) return ""
                 if (tile.isVideo) return tile.posterPath
-                return root.library.thumbnails && root.library.thumbnails[tile.path] ? root.library.thumbnails[tile.path] : (tile.record && tile.record.url ? String(tile.record.url) : "")
+                return root.library.thumbnails && root.library.thumbnails[tile.path] ? root.library.thumbnails[tile.path] : ""
               }
             }
 
