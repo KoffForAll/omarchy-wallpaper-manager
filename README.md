@@ -3,6 +3,11 @@
 A KoffForAll Omarchy bar widget: choose any wallpaper from your installed
 themes or personal pictures **without changing the active theme**.
 
+![Wallpaper Manager preview using synthetic demo wallpapers](preview.png)
+
+The demo wallpapers in the preview are synthetic images generated specifically
+for the screenshot and are not included in the plugin or repository.
+
 ## What's new
 
 - Faster mouse-wheel scrolling (four rows per wheel notch), smooth touchpad
@@ -34,8 +39,11 @@ indicated; use a smaller configured picture folder for very large collections.
 
 ## Install / update
 
-Needs Omarchy 4.6.3+ and Python 3; ffmpeg is optional for video posters. Run
-from the repository root:
+Needs Omarchy 4.6.3+ and Python 3. Optional dependencies are
+`python-pillow` (Arch package) for faster still-image thumbnails and `ffmpeg`
+for video poster frames. The widget uses Omarchy's native background setter
+(`omarchy-theme-bg-set`); it makes no network access and requires no elevated
+privileges. Run from the repository root:
 
 ```sh
 mkdir -p ~/.config/omarchy/plugins/antti.wallpaper-manager
@@ -71,6 +79,18 @@ State is stored in the dedicated directory
 `~/.cache/omarchy-wallpaper-manager/posters`). They stay on the local
 computer. The widget invokes Omarchy's native background setter; it never
 invokes a theme change. The optional posters are generated only on request.
+
+## Removal
+
+Disable and remove the plugin using Omarchy's native commands:
+
+```sh
+omarchy plugin disable antti.wallpaper-manager
+omarchy plugin remove antti.wallpaper-manager
+```
+
+Removal uses Omarchy's confirmation and backup handling. Your local wallpapers,
+state and cache are left intact.
 
 ## Tests
 
