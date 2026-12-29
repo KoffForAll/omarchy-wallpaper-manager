@@ -31,6 +31,64 @@ Item {
   readonly property bool previewing: posterWriter.running
   signal applied()
 
+  // Decode original stills once, off the UI thread, in small bounded batches.
+  property bool thumbActive: false
+  property bool thumbEnabled: true
+  property var thumbnails: ({})
+  property var thumbAttempted: ({})
+  property var pendingThumbs: []
+  property int thumbFirst: 0
+  property int thumbLast: 40
+  onThumbActiveChanged: if (thumbActive) Qt.callLater(startThumbBatch)
+
+  function prioritizeThumbs(first,last) {
+    thumbFirst=Math.max(0,Math.floor(first))
+    thumbLast=Math.max(thumbFirst,Math.floor(last))
+    Qt.callLater(startThumbBatch)
+  }
+  function refreshThumbnailIndex(rows) {
+    const next={}
+    for(let r of rows) if(validUrl(r.thumb)) next[r.path]=r.thumb
+    thumbnails=next
+    thumbAttempted=({})
+    Qt.callLater(startThumbBatch)
+  }
+  function startThumbBatch() {
+    if(!thumbActive || !thumbEnabled || scanning || thumbWorker.running) return
+    const order=filtered.slice(thumbFirst,thumbLast+1).concat(items)
+    let batch=[], attempted=Object.assign({},thumbAttempted)
+    for(let item of order) {
+      if(item.kind!=="image" || thumbnails[item.path] || attempted[item.path]) continue
+      attempted[item.path]=true
+      batch.push(item.path)
+      if(batch.length>=12) break
+    }
+    if(!batch.length)return
+    thumbAttempted=attempted;pendingThumbs=batch
+    thumbWorker.command=["/usr/bin/timeout","18s","/usr/bin/nice","-n","10","/usr/bin/python3",helper("image_thumbs.py"),"batch",homeDir].concat(batch)
+    thumbWorker.running=true
+  }
+  Process {
+    id: thumbWorker
+    stdout: StdioCollector { id: thumbOutput }
+    onExited: function(code,status) {
+      const expected=root.pendingThumbs;root.pendingThumbs=[]
+      if(code===0 && thumbOutput.text.length<=200000){
+        try {
+          const d=JSON.parse(thumbOutput.text)
+          if(d && d.available===false){root.thumbEnabled=false;return}
+          if(d && Array.isArray(d.results) && d.results.length<=12){
+            const next=Object.assign({},root.thumbnails)
+            for(let r of d.results){
+              if(r && expected.indexOf(r.path)>=0 && root.record(r.path) && root.validUrl(r.url)) next[r.path]=r.url
+            }
+            root.thumbnails=next
+          }
+        } catch(_) {}
+      }
+      Qt.callLater(root.startThumbBatch)
+    }
+  }
   function helper(name) {
     const uri = String(Qt.resolvedUrl("scripts/" + name))
     if (!uri.startsWith("file:///")) return ""
@@ -65,7 +123,7 @@ Item {
           || typeof row.mtime !== "number" || !Number.isFinite(row.mtime) || seen.has(row.path)) continue
       seen.add(row.path)
       if(row.theme) names.add(row.theme)
-      list.push({path:row.path,url:row.url,name:row.name,group:row.group,theme:row.theme,kind:row.kind,mtime:row.mtime})
+      list.push({path:row.path,url:row.url,name:row.name,group:row.group,theme:row.theme,kind:row.kind,mtime:row.mtime,thumb:validUrl(row.thumb)?row.thumb:""})
     }
     items=list; themes=Array.from(names).sort()
     currentPath=validPath(doc.current)?doc.current:""
@@ -74,6 +132,7 @@ Item {
     truncated=doc.truncated
     lastAccepted=Date.now()
     rebuildFiltered()
+    refreshThumbnailIndex(list)
     return true
   }
   function rebuildFiltered() {
@@ -108,6 +167,7 @@ Item {
     onExited: function(code,status) {
       if(code!==0 || !root.acceptScan(scanOut.text)) root.errorCode="scan"
       else root.errorCode=""
+      Qt.callLater(root.startThumbBatch)
     }
   }
 

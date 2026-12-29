@@ -8,6 +8,8 @@ import stat
 import sys
 import tempfile
 
+from image_thumbs import cached_url
+
 IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
 VIDEOS = {".mp4", ".mkv", ".mov", ".webm", ".m4v", ".avi"}
 MAX_SCAN, MAX_DIRS, MAX_ITEMS, MAX_PICTURES = 20000, 256, 1000, 200
@@ -169,7 +171,7 @@ def scan(home, omarchy, pictures):
                 found.append({"path":canonical,"url":Path(canonical).as_uri(),
                               "name":safe_label(e.name),"group":group,
                               "theme":safe_label(theme),"kind":"video" if suffix in VIDEOS else "image",
-                              "mtime":mtime})
+                              "mtime":mtime,"thumb":cached_url(home,canonical) if suffix in IMAGES else ""})
             except (OSError, ValueError, UnicodeError):
                 continue
         return found

@@ -7,6 +7,14 @@ themes or personal pictures **without changing the active theme**.
 
 - Faster mouse-wheel scrolling (four rows per wheel notch), smooth touchpad
   scrolling, reused grid delegates, and asynchronously loaded small images.
+- Bounded, private on-disk thumbnail cache for still images, generated in
+  background batches with visible rows prioritized. Optional Python Pillow
+  (`python-pillow` on Arch) speeds up still-image browsing; without it the
+  widget uses the original asynchronous image previews. No networking.
+- Still thumbnails are stored in
+  `$XDG_CACHE_HOME/omarchy-wallpaper-manager/images` (fallback
+  `~/.cache/omarchy-wallpaper-manager/images`), limited to 1,200 files and
+  64 MiB total, and regenerated when a wallpaper's mtime or size changes.
 - Search by name or theme, filter by source, theme, videos, favorites or
   recently used items.
 - Favorites and recent choices are stored locally. No network access, no

@@ -126,6 +126,37 @@ class LibraryTests(unittest.TestCase):
         os.mkfifo(self.state)
         self.assertEqual(self.scan()["favorites"], [])
 
+    def test_thumbnail_cache_hit_and_invalidation(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        p = self.pictures / "sample # image.png"
+        Image.new("RGB",(1500,1000),(20,50,100)).save(p)
+        script=ROOT/"scripts/image_thumbs.py"
+        self.assertEqual(self.scan()["items"][0]["thumb"], "")
+        first=self.command("batch",self.home,p,script=script)
+        self.assertTrue(first["available"])
+        u=first["results"][0]["url"]
+        cache=Path(unquote(urlsplit(u).path))
+        self.assertTrue(cache.is_file())
+        self.assertEqual(cache.stat().st_mode & 0o777,0o600)
+        self.assertLessEqual(cache.stat().st_size,128*1024)
+        with Image.open(cache) as thumb:
+            self.assertLessEqual(thumb.width,320)
+            self.assertLessEqual(thumb.height,200)
+        self.assertEqual(self.scan()["items"][0]["thumb"],u)
+        self.assertEqual(self.command("batch",self.home,p,script=script)["results"][0]["url"],u)
+        os.utime(p, (1000000000,1000000000))
+        self.assertEqual(self.scan()["items"][0]["thumb"],"")
+        self.assertNotEqual(self.command("batch",self.home,p,script=script)["results"][0]["url"],u)
+
+    def test_invalid_images_do_not_generate_thumbnails(self):
+        p=self.file(self.pictures,"fake.jpg")
+        r=self.command("batch",self.home,p,script=ROOT/"scripts/image_thumbs.py")
+        if r["available"]:
+            self.assertEqual(r["results"][0]["url"],"")
+
     def test_video_poster_opt_in(self):
         if not Path("/usr/bin/ffmpeg").exists():
             self.skipTest("ffmpeg not installed")

@@ -21,6 +21,7 @@ Panel {
   LibraryModel {
     id: library
     pictureDir: root.pictureDir
+    thumbActive: root.opened
     onApplied: root.close()
   }
 

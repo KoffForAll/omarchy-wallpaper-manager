@@ -97,6 +97,26 @@ GridView {
     return Qt.rgba(color.r, color.g, color.b, alpha)
   }
 
+  function notifyThumbPriority() {
+    if (!root.library || typeof root.library.prioritizeThumbs !== "function") return
+    if (!(root.height > 0) || !(root.cellHeight > 0)) return
+    var first = Math.floor(Math.max(0, root.contentY - root.originY) / root.cellHeight) * root.columnCount
+    var start = Math.max(0, first - root.columnCount * 2)
+    var end = first + (Math.ceil(root.height / root.cellHeight) + 4) * root.columnCount
+    root.library.prioritizeThumbs(start, end)
+  }
+
+  Timer {
+    id: thumbPriorityDelay
+    interval: 90
+    repeat: false
+    onTriggered: root.notifyThumbPriority()
+  }
+
+  onContentYChanged: thumbPriorityDelay.restart()
+  onHeightChanged: thumbPriorityDelay.restart()
+  onCountChanged: thumbPriorityDelay.restart()
+
   function scrollWheel(pixelY, angleY) {
     var delta = 0
     if (pixelY !== 0) {
@@ -225,7 +245,7 @@ GridView {
               source: {
                 if (tile.pooled || !tile.visible || !tile.path) return ""
                 if (tile.isVideo) return tile.posterPath
-                return tile.record && tile.record.url ? String(tile.record.url) : ""
+                return root.library.thumbnails && root.library.thumbnails[tile.path] ? root.library.thumbnails[tile.path] : (tile.record && tile.record.url ? String(tile.record.url) : "")
               }
             }
 

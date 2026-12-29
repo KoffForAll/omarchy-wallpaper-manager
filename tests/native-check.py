@@ -61,7 +61,7 @@ ShellRoot {
       if(root.phase===0){
         let c=Qt.createComponent("MODEL_URL")
         if(c.status!==Component.Ready){root.fail(c.errorString());return}
-        root.lib=c.createObject(host,{homeDir:"FIXTURE",omarchyDir:"SYSTEM",pictureDir:"PICS"})
+        root.lib=c.createObject(host,{homeDir:"FIXTURE",omarchyDir:"SYSTEM",pictureDir:"PICS",thumbActive:true})
         let g=Qt.createComponent("GRID_URL")
         if(g.status!==Component.Ready){root.fail(g.errorString());return}
         root.grid=g.createObject(host,{library:root.lib,width:host.width,height:host.height})
@@ -97,6 +97,8 @@ ShellRoot {
         if(root.elapsed>=26){
           if(root.maxDelegates<10||root.maxDelegates>=100){root.fail("too many tile delegates "+root.maxDelegates);return}
           root.report("PASS","26 scroll steps, max visible/cached delegates "+root.maxDelegates)
+          if(Object.keys(root.lib.thumbnails).length<12){root.fail("thumbnail cache not populated");return}
+          root.report("PASS","background thumbnail cache "+Object.keys(root.lib.thumbnails).length+" images")
           root.lib.query="Wallpaper 099"
           root.phase=3
         }
