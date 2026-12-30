@@ -7,6 +7,7 @@ import qs.Ui
 
 Panel {
   id: root
+  readonly property string languagePreference: String(setting("language", "auto"))
   objectName: "wallpaperPanel"
   moduleName: "antti.wallpaper-manager"
   manageIpc: false
@@ -18,7 +19,7 @@ Panel {
   readonly property color foreground: Commons.Color.popups.text
   readonly property color accent: Commons.Color.accent
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  LanguageStrings { id: strings; preference: root.languagePreference; directory: Qt.resolvedUrl("i18n") }
 
   LibraryModel {
     id: library
@@ -106,7 +107,7 @@ Panel {
     PanelKeyCatcher {
       id: keys
       anchors.fill: parent
-      blocked: search.activeFocus || groupDropdown.popupOpen || themeDropdown.popupOpen
+      blocked: search.activeFocus || groupDropdown.popupOpen || themeDropdown.popupOpen || languageDropdown.popupOpen
       onCloseRequested: { if(root.previewOpen) root.closePreview(); else root.close() }
       onTabRequested: function(d) { root.switchPanel(d) }
       onMoveRequested: function(dx,dy) { if(!root.previewOpen) grid.move(dx,dy) }
@@ -142,6 +143,17 @@ Panel {
             opacity: 0.7
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
+          }
+          Dropdown {
+            id: languageDropdown
+            objectName: "languageDropdown"
+            showLabel: false
+            options: [{value:"auto",label:strings.t("systemLanguage")},{value:"en",label:"English"},{value:"fi",label:"Suomi"},{value:"de",label:"Deutsch"}]
+            value: root.languagePreference
+            onChanged: function(value) {
+              if (["auto","en","fi","de"].includes(value) && value !== root.languagePreference)
+                Quickshell.execDetached(["omarchy","bar","set",root.moduleName,"language",value])
+            }
           }
           Button {
             text: strings.t("refresh")
@@ -203,6 +215,7 @@ Panel {
           clip: true
           WallpaperGrid {
             id: grid
+            languagePreference: root.languagePreference
             anchors.fill: parent
             library: library
             onPreviewRequested: root.previewSelection()

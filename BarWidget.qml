@@ -5,9 +5,10 @@ import qs.Commons as Commons
 
 BarWidget {
   id: root
+  readonly property string languagePreference: String(setting("language", "auto"))
   moduleName: "antti.wallpaper-manager"
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  LanguageStrings { id: strings; preference: root.languagePreference; directory: Qt.resolvedUrl("i18n") }
 
   readonly property bool opened: panelLoader.item
     ? panelLoader.item.opened === true

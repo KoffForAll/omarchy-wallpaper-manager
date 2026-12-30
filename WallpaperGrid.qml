@@ -5,8 +5,9 @@ import qs.Commons as Commons
 GridView {
   id: root
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  LanguageStrings { id: strings; preference: root.languagePreference; directory: Qt.resolvedUrl("i18n") }
 
+  property string languagePreference: "auto"
   required property var library
   signal previewRequested()
   property string previewText: "\u25B6"
