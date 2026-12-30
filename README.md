@@ -1,4 +1,4 @@
-# Wallpaper Manager 1.1.1
+# Wallpaper Manager 1.2.0
 
 A KoffForAll Omarchy bar widget: choose any wallpaper from your installed
 themes or personal pictures **without changing the active theme**.
@@ -9,6 +9,8 @@ The demo wallpapers in the preview are synthetic images generated specifically
 for the screenshot and are not included in the plugin or repository.
 
 ## What's new
+
+- 1.2.0: choose System / Auto, English, Suomi or Deutsch at the top of the panel. Unsupported languages use English, without changing your desktop language.
 
 - 1.1.1: original media is no longer decoded by the desktop shell. Still-image and video helpers enforce decode and memory limits; oversized files show placeholders.
 
@@ -29,7 +31,7 @@ for the screenshot and are not included in the plugin or repository.
   uploads and no changes to theme settings.
 - Video wallpaper files show a video badge. Click the preview button to create
   a single cached still frame; they do not play or decode as you scroll.
-- Finnish and English strings follow Omarchy. Compatible with Omarchy 4.6.3.
+- English, Finnish and German are included. Compatible with Omarchy 4.6.3.
 
 ## What it scans
 
